@@ -36,10 +36,10 @@ function cps_imei_staff_page(): string
                     <span data-page></span><button data-next disabled>Trang sau</button></nav>
                 <section data-detail aria-live="polite"></section>
             </section>
-            <aside><h2>Gemini Copilot</h2>
+            <aside><h2>AI Copilot</h2>
                 <div class="imei-thread" role="log" aria-label="Cuộc trò chuyện"></div>
                 <form data-chat><label for="imei-message">Tin nhắn</label>
-                    <div><input id="imei-message" name="message" placeholder="Nhắn Gemini…" maxlength="1500" required autocomplete="off">
+                    <div><input id="imei-message" name="message" placeholder="Hỏi AI Copilot…" maxlength="1500" required autocomplete="off">
                     <button>Gửi</button></div>
                 </form>
             </aside>

@@ -163,7 +163,27 @@ function mock_ref(string $prefix, int $pad = 0): string {
     return $prefix . ($pad ? str_pad((string) $seed, $pad, '0', STR_PAD_LEFT) : $seed);
 }
 
-function gemini_classify(string $note): array {
+function ai_chat_post(array $body): array {
+    $url = rtrim(AI_BASE_URL, '/') . '/chat/completions';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . AI_API_KEY,
+        ],
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
+    ]);
+    $raw = curl_exec($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return [$status, is_string($raw) ? $raw : ''];
+}
+
+function ai_classify(string $note): array {
     $fallback = [
         'category' => 'Tư vấn mua hàng',
         'summary' => '',
@@ -171,40 +191,41 @@ function gemini_classify(string $note): array {
         'ai_used' => false,
         'ai_fallback' => false
     ];
-    if (MOCK_MODE || trim(GEMINI_API_KEY) === '') return $fallback;
+    if (MOCK_MODE || trim(AI_API_KEY) === '') return $fallback;
     try {
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode(GEMINI_MODEL) . ':generateContent?key=' . rawurlencode(GEMINI_API_KEY);
         $body = [
-            'contents' => [['parts' => [['text' => "Phân loại nội dung sau thành Tư vấn mua hàng, Bảo hành hoặc Khiếu nại; tóm tắt một câu: {$note}"]]]],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json',
-                'responseSchema' => [
-                    'type' => 'OBJECT',
-                    'properties' => [
-                        'category' => ['type' => 'STRING', 'enum' => ['Tư vấn mua hàng', 'Bảo hành', 'Khiếu nại']],
-                        'summary' => ['type' => 'STRING'],
-                        'is_ambiguous' => ['type' => 'BOOLEAN']
-                    ],
-                    'required' => ['category', 'summary', 'is_ambiguous']
-                ]
-            ]
+            'model' => AI_MODEL,
+            'max_tokens' => 300,
+            'temperature' => 0.1,
+            'response_format' => ['type' => 'json_object'],
+            'messages' => [
+                [
+                    'role' => 'system',
+                    'content' => 'Bạn là bộ phân loại tin nhắn CRM của CellphoneS. Chỉ trả về đúng 1 JSON object hợp lệ (không thêm văn bản khác) với 3 khóa bắt buộc: '
+                        . '{"category": "Tư vấn mua hàng" | "Bảo hành" | "Khiếu nại", "summary": "<tóm tắt ngắn 1 câu tiếng Việt>", "is_ambiguous": <true nếu mơ hồ hoặc đa nhu cầu, ngược lại false>}.'
+                ],
+                ['role' => 'user', 'content' => $note],
+            ],
         ];
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_TIMEOUT => 5,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE)
-        ]);
-        $raw = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if ($raw === false || $status < 200 || $status >= 300) throw new RuntimeException('Gemini unavailable');
+        [$status, $raw] = ai_chat_post($body);
+        if ($status === 400) {
+            unset($body['response_format']);
+            [$status, $raw] = ai_chat_post($body);
+        }
+        if ($raw === '' || $status < 200 || $status >= 300) throw new RuntimeException('AI service unavailable: HTTP ' . $status);
         $outer = json_decode($raw, true);
-        $text = $outer['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        $text = trim((string) ($outer['choices'][0]['message']['content'] ?? ''));
+        $text = preg_replace('/^\s*```(?:json)?\s*|\s*```\s*$/i', '', $text) ?? $text;
+        if (preg_match('/\{.*\}/s', $text, $match)) {
+            $text = $match[0];
+        }
         $value = json_decode($text, true);
-        if (!is_array($value) || !empty($value['is_ambiguous'])) return $fallback + ['ai_fallback' => true];
+        $allowedCategories = ['Tư vấn mua hàng', 'Bảo hành', 'Khiếu nại'];
+        if (!is_array($value)
+            || !empty($value['is_ambiguous'])
+            || !in_array((string) ($value['category'] ?? ''), $allowedCategories, true)) {
+            return array_merge($fallback, ['ai_fallback' => true]);
+        }
         return [
             'category' => (string) $value['category'],
             'summary' => clean_text($value['summary'] ?? '', 300),
@@ -214,7 +235,7 @@ function gemini_classify(string $note): array {
         ];
     } catch (Throwable $e) {
         error_log($e->getMessage());
-        return $fallback + ['ai_fallback' => true];
+        return array_merge($fallback, ['ai_fallback' => true]);
     }
 }
 
@@ -235,7 +256,7 @@ function create_lead(array $d): never {
     $product = $catalog[$productId] ?? null;
     $productName = clean_text($d['product_name'] ?? ($product['name'] ?? 'Nhu cầu mua hàng'), 200);
     $partner = partner_for($name, $phone, $email, $branch, (string) ($d['customer_segment'] ?? ''));
-    $ai = gemini_classify($note);
+    $ai = ai_classify($note);
     if ($ai['category'] === 'Bảo hành' && !$ai['is_ambiguous']) {
         create_ticket([
             'partner_name' => $name,

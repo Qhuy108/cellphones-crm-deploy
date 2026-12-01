@@ -16,34 +16,32 @@ Làm bước này **trước khi tạo máy ảo** để kiểm soát \$100 cred
 
 ---
 
-## Phần 2: Tạo Azure VM (`Standard_B1ms` – Ubuntu 24.04 LTS) & Mở Tường lửa
+## Phần 2: Tạo Azure VM (`Standard_B2ats_v2` – Ubuntu 24.04 LTS) & Mở Tường lửa
 1. Ở ô tìm kiếm trên cùng Azure Portal, gõ **`Virtual machines`** $\rightarrow$ bấm **Create** $\rightarrow$ **Azure virtual machine**.
 2. Ở tab **Basics**:
    * **Subscription:** `Azure for Students`
    * **Resource group:** Bấm *Create new*, đặt tên `rg-cellphones-crm` (dễ gom toàn bộ tài nguyên để xóa sạch sau khi nộp đồ án).
    * **Virtual machine name:** `vm-cellphones-crm`
-   * **Region:** Chọn **`(Asia Pacific) Southeast Asia`** (Singapore, gần Việt Nam nhất).
-     > **Dự phòng nếu bị chặn Policy Azure for Students:** Một số tài khoản sinh viên chỉ được phép mở ~5 region cố định. Nếu Azure báo lỗi *"Disallowed by policy"* ở `Southeast Asia`, chọn region châu Á gần nhất có trong danh sách cho phép (ví dụ **`East Asia`**, **`Japan East`**, hoặc **`Korea Central`**).
+   * **Region:** Chọn **`(Asia Pacific) East Asia`** *(nếu tài khoản được mở `Southeast Asia` thì cũng chọn được).*
    * **Image:** `Ubuntu Server 24.04 LTS - x64 Gen2`
-   * **Size:** Bấm *See all sizes* $\rightarrow$ chọn **`Standard_B1ms`** (1 vCPU, 2 GiB RAM — khoảng \$15–17/tháng).
-     > **Dự phòng nếu hết slot:** Nếu `Standard_B1ms` báo *Not available*, chọn **`Standard_B2ats_v2`** hoặc **`Standard_B2s`**. (Không chọn `B1s` 1GB RAM vì dễ tràn bộ nhớ khi chạy MariaDB + WordPress).
+   * **Size:** **`Standard_B2ats_v2`** (2 vCPU, 1 GiB RAM — khoảng \$0.0131/giờ ~ \$9.5/tháng; **bắt buộc tạo thêm 2GB Swap ở Phần 4.3** để chạy êm MariaDB + WordPress + Caddy). *(Nếu muốn dư dả RAM hơn về sau có thể nâng lên `Standard_B1ms` 2 GiB RAM hoặc `Standard_B2s` 4 GiB RAM).*
    * **Authentication type:** `SSH public key`
    * **Username:** `azureuser`
-   * **SSH public key source:** `Generate new key pair` $\rightarrow$ đặt tên `key-cellphones-crm`.
+   * **SSH public key source:** `Generate new key pair` $\rightarrow$ đặt tên `vm-cellphones-crm_key`.
    * **Public inbound ports:** Chọn `Allow selected ports` $\rightarrow$ tích đủ 3 cổng: **`SSH (22)`**, **`HTTP (80)`**, **`HTTPS (443)`**.
-3. Sang tab **Disks**: giữ mặc định (OS disk 30 GiB `Standard SSD` hoặc `Standard HDD` để tiết kiệm credit).
-4. Bấm **Review + create** $\rightarrow$ bấm **Create** $\rightarrow$ khi hộp thoại hiện ra, bấm **Download private key and create resource** để tải tệp `key-cellphones-crm.pem` về máy (ví dụ lưu vào `C:\Users\<TenBan>\Downloads\key-cellphones-crm.pem`).
+3. Sang tab **Disks**: giữ mặc định (OS disk 30 GiB `Premium_LRS` hoặc đổi `Standard SSD` nếu muốn tiết kiệm thêm).
+4. Bấm **Review + create** $\rightarrow$ bấm **Create** $\rightarrow$ khi hộp thoại hiện ra, bấm **Download private key and create resource** để tải tệp `vm-cellphones-crm_key.pem` về máy (mặc định lưu tại `C:\Users\<TenBan>\Downloads\vm-cellphones-crm_key.pem`).
 5. Đợi ~1–2 phút đến khi hiện *Your deployment is complete* $\rightarrow$ bấm **Go to resource**.
 
 ---
 
 ## Phần 3: Gắn Tên miền Miễn phí của Azure (Để Caddy tự cấp SSL HTTPS)
-1. Trong trang tổng quan VM `vm-cellphones-crm`, ở dòng **Public IP address**, bấm vào địa chỉ IP (hoặc vào mục **Networking** $\rightarrow$ bấm tên Public IP).
+1. Trong trang tổng quan VM `vm-cellphones-crm`, ở dòng **Public IP address**, bấm vào địa chỉ IP (hoặc vào mục **Networking** $\rightarrow$ bấm tên Public IP `vm-cellphones-crm-ip`).
 2. Ở menu bên trái chọn **Settings $\rightarrow$ Configuration**.
 3. Ở ô **DNS name label (optional)**, nhập tên duy nhất (chữ thường, số, gạch ngang), ví dụ: `cellphones-crm-huy`.
 4. Bấm **Save** ở trên cùng. Tên miền miễn phí của bạn sẽ có dạng:
-   * `cellphones-crm-huy.southeastasia.cloudapp.azure.com`
-   * *(Nếu ở Phần 2 bạn chọn region khác như `eastasia` hoặc `japaneast`, đuôi sẽ đổi tương ứng thành `.eastasia.cloudapp.azure.com` hoặc `.japaneast.cloudapp.azure.com` — copy nguyên chuỗi hiển thị ở Azure Portal).*
+   * `cellphones-crm-huy.eastasia.cloudapp.azure.com`
+   * *(Nếu bạn tạo VM ở region khác như `southeastasia` hoặc `japaneast`, copy nguyên chuỗi hiển thị ở Azure Portal).*
 5. Kiểm tra lại mục **Networking $\rightarrow$ Network settings** của VM: chắc chắn chỉ mở Inbound ports **`22`**, **`80`**, **`443`** (tuyệt đối không mở `8081` hay `3306` ra ngoài).
 
 ---
@@ -53,23 +51,25 @@ Mở **PowerShell** trên Windows của bạn:
 
 1. **Khóa quyền tệp `.pem`** (Windows OpenSSH sẽ từ chối kết nối nếu `.pem` chưa thu quyền người khác):
    ```powershell
-   $key = "$HOME\Downloads\key-cellphones-crm.pem"
+   $key = "$HOME\Downloads\vm-cellphones-crm_key.pem"
    icacls $key /inheritance:r
    icacls $key /grant:r "${env:USERNAME}:(R)"
    ```
-2. **Kết nối SSH vào máy ảo Ubuntu:**
+2. **Kết nối SSH vào máy ảo Ubuntu** *(thay `<ten-mien>` bằng chuỗi DNS ở Phần 3, VD: `cellphones-crm-huy.eastasia.cloudapp.azure.com`)*:
    ```powershell
-   ssh -i $key azureuser@<SITE_DOMAIN_CUA_BAN>
+   ssh -i $key azureuser@<ten-mien>.eastasia.cloudapp.azure.com
    ```
    *(Gõ `yes` khi được hỏi xác nhận fingerprint lần đầu).*
 
-3. **Tạo 2GB Swap** (bắt buộc trên VM 2GB RAM để MariaDB + WordPress + Caddy không bị OOM crash):
+3. **Tạo 2GB Swap & chỉnh `vm.swappiness=20`** (**bắt buộc** trên VM 1 GiB RAM `Standard_B2ats_v2` để MariaDB + WordPress + Caddy không bị OOM crash và tận dụng tối đa RAM thật):
    ```bash
    sudo fallocate -l 2G /swapfile
    sudo chmod 600 /swapfile
    sudo mkswap /swapfile
    sudo swapon /swapfile
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   echo 'vm.swappiness=20' | sudo tee -a /etc/sysctl.conf
+   sudo sysctl -p
    free -h
    ```
 
@@ -107,15 +107,28 @@ Thực hiện ngay trong phiên SSH trên Ubuntu VM:
    nano .env
    ```
    Điền chính xác các trường sau:
-   * `SITE_DOMAIN`: tên miền Azure ở Phần 3 (VD: `cellphones-crm-huy.southeastasia.cloudapp.azure.com`).
+   * `SITE_DOMAIN`: tên miền Azure ở Phần 3 (VD: `cellphones-crm-huy.eastasia.cloudapp.azure.com`).
    * `WP_DB_PASSWORD`, `WP_DB_ROOT_PASSWORD`: 2 chuỗi ngẫu nhiên vừa sinh.
    * `MOCK_MODE=false`
    * `ODOO_BASE_URL=https://edu-cellphones.odoo.com`
    * `ODOO_DB=edu-cellphones`
    * `ODOO_USER_API_KEY`: User API Key tạo trong *Odoo $\rightarrow$ Preferences $\rightarrow$ Account Security $\rightarrow$ API Keys* (KHÔNG dùng MCP Key).
-   * `GEMINI_API_KEY`: API Key Google AI Studio (có thể để trống nếu muốn chạy Fallback).
+   * `AI_BASE_URL=https://api.deploy.com/v1` và `AI_MODEL=deepseek-ai/deepseek-v4.1-flash-1017`
+   * `AI_API_KEY`: API Key trên nền tảng Deploy (chuẩn OpenAI-compatible; có thể để trống nếu muốn chạy Fallback).
    * `CELLPHONES_WEBHOOK_SECRET`: chuỗi 48 ký tự hex vừa sinh.
    *(Lưu trong `nano`: bấm `Ctrl + O` $\rightarrow$ `Enter` $\rightarrow$ `Ctrl + X`).*
+
+   *(Khuyến nghị)* Kiểm tra nhanh kết nối Odoo và Deploy AI từ VM trước khi bật stack:
+   ```bash
+   sed -i 's/\r$//' .env
+   set -a; source .env; set +a
+   curl -s -o /dev/null -w "Odoo HTTP:%{http_code}\n" "$ODOO_BASE_URL/json/2/product.product/search_read" \
+     -H "Authorization: Bearer $ODOO_USER_API_KEY" -H "X-Odoo-Database: $ODOO_DB" \
+     -H "Content-Type: application/json" -d '{"domain":[["default_code","ilike","SP-"]],"fields":["id"],"limit":1}'
+   curl -s -o /dev/null -w "AI HTTP:%{http_code}\n" "$AI_BASE_URL/chat/completions" \
+     -H "Authorization: Bearer $AI_API_KEY" -H "Content-Type: application/json" \
+     -d "{\"model\":\"$AI_MODEL\",\"max_tokens\":20,\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}"
+   ```
 
 4. **Phân quyền Linux bắt buộc cho container WordPress (`UID 33 = www-data`):**
    > **Cảnh báo:** Nếu bỏ qua bước này trên Ubuntu, container Apache/PHP không đọc được `/run/secrets/cellphones.env` và không ghi được cache `products.json` / rate-limit.
@@ -125,15 +138,17 @@ Thực hiện ngay trong phiên SSH trên Ubuntu VM:
    chmod 640 .env
    ```
 
-5. **Khởi chạy toàn bộ hệ thống với Caddy HTTPS:**
+5. **Khởi chạy toàn bộ hệ thống với Caddy HTTPS & kiểm tra RAM:**
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
    docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+   docker stats --no-stream && free -h
    ```
    Đợi ~15–20 giây để Caddy tự xin chứng chỉ SSL Let's Encrypt, kiểm tra log Caddy thấy `certificate obtained successfully`:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.prod.yml logs caddy --tail=50
    ```
+   > **Tối ưu RAM cho VM `Standard_B2ats_v2` (1 GiB RAM):** `docker-compose.prod.yml` đã cấu hình sẵn `--innodb-buffer-pool-size=128M --performance-schema=OFF` cho `database` (MariaDB) để tránh tràn RAM khi chạy kèm WordPress + Caddy.
 
 ---
 
@@ -147,7 +162,7 @@ Thực hiện ngay trong phiên SSH trên Ubuntu VM:
    docker compose -f docker-compose.yml -f docker-compose.prod.yml exec wordpress php /var/www/html/wp-content/plugins/cellphones-portal/custom-app/import-deliveries.php
    ```
 6. **Kiểm tra Cổng Nhân viên & Nút Đồng bộ 1-Click:**
-   * Truy cập `https://<SITE_DOMAIN>/?cellphones_staff=1` để kiểm tra bảng IMEI và Gemini Copilot.
+   * Truy cập `https://<SITE_DOMAIN>/?cellphones_staff=1` để kiểm tra bảng IMEI và **AI Copilot**.
    * Vào **WP-Admin $\rightarrow$ Tools $\rightarrow$ Bảo hành IMEI**, thử nhập ID một phiếu giao hàng (`stock.picking`) hoặc Ticket (`helpdesk.ticket`) vào khung **Đồng bộ thủ công từ Odoo (`/admin/sync`)** và bấm **Đồng bộ ngay**.
 
 ---
@@ -186,7 +201,7 @@ Vì Caddy đã làm sẵn cầu nối gắn header `X-Cellphones-Webhook`, trên
 | Xem log tất cả container | `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail=100` |
 | Cập nhật code mới từ GitHub | `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate` |
 | Khởi động lại WordPress sau khi sửa `.env` | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate wordpress caddy` |
-| Kiểm tra dung lượng RAM & Swap | `free -h && df -h` |
+| Kiểm tra dung lượng RAM, Swap & Container | `docker stats --no-stream && free -h && df -h` |
 
 ### Dọn dẹp Azure sau khi bảo vệ đồ án xong (Tránh trừ tiếp credit)
 1. Vào [Azure Portal](https://portal.azure.com) $\rightarrow$ **Resource groups** $\rightarrow$ chọn **`rg-cellphones-crm`**.

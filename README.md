@@ -42,7 +42,7 @@ Docker chỉ lắng nghe trên `127.0.0.1:8081`. Nếu cổng bị chiếm, đ�
 
 ## 4. Kết nối Odoo nếu cần
 
-1. Trong `.env`, điền `ODOO_BASE_URL` bằng URL HTTPS của Odoo, `ODOO_DB` bằng tên cơ sở dữ liệu và `ODOO_USER_API_KEY` bằng khóa API JSON-2 của tài khoản có quyền phù hợp. Đặt `MOCK_MODE=false`. Điền `GEMINI_API_KEY` nếu muốn bật Gemini.
+1. Trong `.env`, điền `ODOO_BASE_URL` bằng URL HTTPS của Odoo, `ODOO_DB` bằng tên cơ sở dữ liệu và `ODOO_USER_API_KEY` bằng khóa API JSON-2 của tài khoản có quyền phù hợp. Đặt `MOCK_MODE=false`. Điền `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` nếu muốn bật AI phân loại & Copilot.
 2. Áp dụng cấu hình bằng `docker compose up -d --force-recreate wordpress`.
 3. Mở trang chủ và kiểm tra nhãn nguồn dữ liệu. `Dữ liệu Odoo` cho biết danh mục được lấy từ Odoo. `Dữ liệu cache Odoo` cho biết danh mục đang được đọc từ bộ nhớ đệm. Nguồn dự phòng cho biết danh mục đang dùng dữ liệu mẫu.
 

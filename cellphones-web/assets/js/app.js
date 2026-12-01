@@ -275,7 +275,7 @@ $("#consult-form").addEventListener("submit", event => {
     if (!routed && !idempotent_hit && typeof is_existing_customer === "boolean") {
       details.push(is_existing_customer ? "Đã gắn hồ sơ khách hàng hiện có." : "Đã tạo hồ sơ khách hàng mới.");
     }
-    if (ai_used) details.push(`Phân loại Gemini · ${ai_category}${ai_summary ? ` — ${ai_summary}` : ""}`);
+    if (ai_used) details.push(`Phân loại AI · ${ai_category}${ai_summary ? ` — ${ai_summary}` : ""}`);
     if (details.length) {
       const summary = document.createElement("p");
       summary.className = "result-detail";

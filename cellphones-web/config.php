@@ -42,17 +42,36 @@ define('ODOO_BASE_URL', $get('ODOO_BASE_URL'));
 define('ODOO_DB', $get('ODOO_DB'));
 define('ODOO_USER_API_KEY', $get('ODOO_USER_API_KEY'));
 
-// Tùy chọn QT01: để trống để dùng luồng fallback CRM an toàn.
-define('GEMINI_API_KEY', $clean($settings['GEMINI_API_KEY'] ?? ''));
-define('GEMINI_MODEL', 'gemini-2.5-flash');
-$imeiGeminiKey = $clean($settings['CPS_IMEI_GEMINI_KEY'] ?? '');
-define('CPS_IMEI_GEMINI_KEY', GEMINI_API_KEY !== '' ? GEMINI_API_KEY : $imeiGeminiKey);
+// Cấu hình AI chuẩn OpenAI-compatible (mặc định nền tảng Deploy + DeepSeek)
+$aiBaseUrl = $clean($settings['AI_BASE_URL'] ?? '');
+define('AI_BASE_URL', $aiBaseUrl !== '' ? rtrim($aiBaseUrl, '/') : 'https://api.deploy.com/v1');
+
+$aiApiKey = '';
+foreach (['AI_API_KEY', 'DEEPSEEK_API_KEY', 'GEMINI_API_KEY', 'CPS_IMEI_GEMINI_KEY'] as $keyName) {
+    $candidate = $clean($settings[$keyName] ?? '');
+    if ($candidate !== '') {
+        $aiApiKey = $candidate;
+        break;
+    }
+}
+define('AI_API_KEY', $aiApiKey);
+
+$aiModel = $clean($settings['AI_MODEL'] ?? '');
+if ($aiModel === '') {
+    $aiModel = $clean($settings['CPS_IMEI_GEMINI_MODEL'] ?? '');
+}
+define('AI_MODEL', $aiModel !== '' ? $aiModel : 'deepseek-ai/deepseek-v4.1-flash-1017');
+
+// Giữ các hằng số cũ làm alias tương thích ngược
+define('GEMINI_API_KEY', AI_API_KEY);
+define('GEMINI_MODEL', AI_MODEL);
+define('CPS_IMEI_GEMINI_KEY', AI_API_KEY);
+define('CPS_IMEI_GEMINI_MODEL', AI_MODEL);
+
 if (!defined('CELLPHONES_WEBHOOK_SECRET')) {
     $webhookSecret = getenv('CELLPHONES_WEBHOOK_SECRET');
     define('CELLPHONES_WEBHOOK_SECRET', is_string($webhookSecret) && $webhookSecret !== '' ? $clean($webhookSecret) : $clean($settings['CELLPHONES_WEBHOOK_SECRET'] ?? ''));
 }
-$imeiGeminiModel = $clean($settings['CPS_IMEI_GEMINI_MODEL'] ?? '');
-define('CPS_IMEI_GEMINI_MODEL', $imeiGeminiModel !== '' ? $imeiGeminiModel : GEMINI_MODEL);
 
 define('CACHE_TTL_SECONDS', $cacheTtl);
 define('DEMO_PREFIX', '[WP-DEMO]');
