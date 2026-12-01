@@ -113,7 +113,7 @@ Thực hiện ngay trong phiên SSH trên Ubuntu VM:
    * `ODOO_BASE_URL=https://edu-cellphones.odoo.com`
    * `ODOO_DB=edu-cellphones`
    * `ODOO_USER_API_KEY`: User API Key tạo trong *Odoo $\rightarrow$ Preferences $\rightarrow$ Account Security $\rightarrow$ API Keys* (KHÔNG dùng MCP Key).
-   * `AI_BASE_URL=https://api.deploy.com/v1` và `AI_MODEL=deepseek-ai/deepseek-v4.1-flash-1017`
+   * `AI_BASE_URL=https://api.deploy.com/api/v1` và `AI_MODEL=deepseek-ai/deepseek-v4.1-flash-1017`
    * `AI_API_KEY`: API Key trên nền tảng Deploy (chuẩn OpenAI-compatible; có thể để trống nếu muốn chạy Fallback).
    * `CELLPHONES_WEBHOOK_SECRET`: chuỗi 48 ký tự hex vừa sinh.
    *(Lưu trong `nano`: bấm `Ctrl + O` $\rightarrow$ `Enter` $\rightarrow$ `Ctrl + X`).*

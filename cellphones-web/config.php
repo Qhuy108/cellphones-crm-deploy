@@ -44,7 +44,7 @@ define('ODOO_USER_API_KEY', $get('ODOO_USER_API_KEY'));
 
 // Cấu hình AI chuẩn OpenAI-compatible (mặc định nền tảng Deploy + DeepSeek)
 $aiBaseUrl = $clean($settings['AI_BASE_URL'] ?? '');
-define('AI_BASE_URL', $aiBaseUrl !== '' ? rtrim($aiBaseUrl, '/') : 'https://api.deploy.com/v1');
+define('AI_BASE_URL', $aiBaseUrl !== '' ? rtrim($aiBaseUrl, '/') : 'https://api.deploy.com/api/v1');
 
 $aiApiKey = '';
 foreach (['AI_API_KEY', 'DEEPSEEK_API_KEY', 'GEMINI_API_KEY', 'CPS_IMEI_GEMINI_KEY'] as $keyName) {
