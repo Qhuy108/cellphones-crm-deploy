@@ -8,9 +8,35 @@ if (in_array(PHP_SAPI, ['cli', 'cli-server'], true) && !is_file($settingsFile)) 
 if (!is_readable($settingsFile)) {
     throw new RuntimeException('Không đọc được file cấu hình .env.');
 }
-$settings = parse_ini_file($settingsFile, false, INI_SCANNER_RAW);
-if ($settings === false) {
-    throw new RuntimeException('Sai định dạng file cấu hình .env.');
+$lines = file($settingsFile, FILE_IGNORE_NEW_LINES);
+if ($lines === false) {
+    throw new RuntimeException('Không đọc được file cấu hình .env.');
+}
+$settings = [];
+foreach ($lines as $index => $rawLine) {
+    if ($index === 0) {
+        $rawLine = preg_replace('/^\xEF\xBB\xBF/', '', $rawLine) ?? $rawLine;
+    }
+    $line = trim($rawLine);
+    if ($line === '' || $line[0] === '#' || $line[0] === ';') {
+        continue;
+    }
+    if (str_starts_with($line, 'export ')) {
+        $line = ltrim(substr($line, 7));
+    }
+    $eqPos = strpos($line, '=');
+    if ($eqPos === false || $eqPos === 0) {
+        throw new RuntimeException('Sai định dạng file cấu hình .env.');
+    }
+    $key = trim(substr($line, 0, $eqPos));
+    $val = trim(substr($line, $eqPos + 1));
+    if (
+        strlen($val) >= 2
+        && (($val[0] === '"' && $val[-1] === '"') || ($val[0] === "'" && $val[-1] === "'"))
+    ) {
+        $val = substr($val, 1, -1);
+    }
+    $settings[$key] = $val;
 }
 
 $clean = static fn(mixed $value): string => trim((string) $value, " \t\n\r\0\x0B\"'");
