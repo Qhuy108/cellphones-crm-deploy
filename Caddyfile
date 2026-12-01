@@ -1,0 +1,38 @@
+{$SITE_DOMAIN} {
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	# Cầu nối Webhook cho Odoo SaaS (Odoo Automation không gắn được custom header trực tiếp).
+	# CELLPHONES_WEBHOOK_SECRET phải là chuỗi hex/chữ-số sạch (>= 32 ký tự, không chứa /, +, ?, #).
+	handle /odoo-hook/{$CELLPHONES_WEBHOOK_SECRET}/delivery {
+		rewrite * /?rest_route=/cellphones/v1/webhooks/odoo/delivery
+		reverse_proxy wordpress:80 {
+			header_up X-Cellphones-Webhook {$CELLPHONES_WEBHOOK_SECRET}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /odoo-hook/{$CELLPHONES_WEBHOOK_SECRET}/ticket {
+		rewrite * /?rest_route=/cellphones/v1/webhooks/odoo/ticket
+		reverse_proxy wordpress:80 {
+			header_up X-Cellphones-Webhook {$CELLPHONES_WEBHOOK_SECRET}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /odoo-hook/* {
+		respond "Not Found" 404
+	}
+
+	handle {
+		reverse_proxy wordpress:80 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

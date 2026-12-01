@@ -72,7 +72,73 @@ add_action('template_redirect', static function () {
 
 add_action('admin_menu', static function () {
     add_management_page('Bảo hành IMEI', 'Bảo hành IMEI', 'manage_options', 'cellphones-imei', static function () {
-        echo '<div class="wrap"><h1>Bảo hành IMEI</h1><p><a class="button button-primary" href="' .
-            esc_url(cps_imei_app_url()) . '">Mở cổng nhân viên</a></p></div>';
+        $syncUrl = esc_url(rest_url('cellphones/v1/admin/sync'));
+        $nonce = esc_attr(wp_create_nonce('wp_rest'));
+        ?>
+        <div class="wrap">
+            <h1>Bảo hành IMEI</h1>
+            <p><a class="button button-primary" href="<?= esc_url(cps_imei_app_url()) ?>">Mở cổng nhân viên</a></p>
+
+            <div class="card" style="max-width:560px;margin-top:16px;padding:16px 20px;">
+                <h2 style="margin-top:0;">Đồng bộ thủ công từ Odoo (<code>/admin/sync</code>)</h2>
+                <p>Dùng để kích hoạt đồng bộ phiếu giao hàng hoặc xác minh Ticket bảo hành theo ID Odoo (chỉ hoạt động khi <code>MOCK_MODE=false</code>).</p>
+                <form id="cps-admin-sync" data-url="<?= $syncUrl ?>" data-nonce="<?= $nonce ?>">
+                    <table class="form-table" role="presentation">
+                        <tr>
+                            <th scope="row"><label for="cps-sync-type">Loại chứng từ</label></th>
+                            <td>
+                                <select id="cps-sync-type" name="type">
+                                    <option value="delivery">Phiếu giao hàng (stock.picking)</option>
+                                    <option value="ticket">Phiếu hỗ trợ (helpdesk.ticket)</option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label for="cps-sync-id">ID bản ghi Odoo</label></th>
+                            <td><input id="cps-sync-id" name="record_id" type="number" min="1" step="1" required placeholder="VD: 12 hoặc 42" class="regular-text"></td>
+                        </tr>
+                    </table>
+                    <p class="submit"><button type="submit" class="button button-secondary" id="cps-sync-btn">Đồng bộ ngay</button></p>
+                </form>
+                <pre id="cps-sync-result" style="display:none;background:#f6f7f7;border:1px solid #dcdcde;padding:10px;overflow:auto;max-height:260px;"></pre>
+            </div>
+        </div>
+        <script>
+        (() => {
+            const form = document.getElementById('cps-admin-sync');
+            const btn = document.getElementById('cps-sync-btn');
+            const out = document.getElementById('cps-sync-result');
+            if (!form) return;
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (btn.disabled) return;
+                btn.disabled = true;
+                btn.textContent = 'Đang đồng bộ...';
+                out.style.display = 'block';
+                out.textContent = 'Đang gửi yêu cầu tới Odoo...';
+                try {
+                    const res = await fetch(form.dataset.url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-WP-Nonce': form.dataset.nonce
+                        },
+                        body: JSON.stringify({
+                            type: form.elements.type.value,
+                            record_id: Number(form.elements.record_id.value)
+                        })
+                    });
+                    const body = await res.json();
+                    out.textContent = JSON.stringify(body, null, 2);
+                } catch (err) {
+                    out.textContent = 'Lỗi kết nối: ' + (err && err.message ? err.message : String(err));
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Đồng bộ ngay';
+                }
+            });
+        })();
+        </script>
+        <?php
     });
 });

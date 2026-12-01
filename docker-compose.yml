@@ -28,6 +28,10 @@ services:
             WORDPRESS_DB_USER: ${WP_DB_USER:?Set WP_DB_USER in .env}
             WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:?Set WP_DB_PASSWORD in .env}
             WORDPRESS_DB_NAME: ${WP_DB_NAME:?Set WP_DB_NAME in .env}
+            WORDPRESS_CONFIG_EXTRA: |
+                if (!empty($$_SERVER['HTTP_X_FORWARDED_PROTO']) && str_contains(strtolower($$_SERVER['HTTP_X_FORWARDED_PROTO']), 'https')) {
+                    $$_SERVER['HTTPS'] = 'on';
+                }
         volumes:
             - ./.env:/run/secrets/cellphones.env:ro
             - cellphones_wp_files:/var/www/html

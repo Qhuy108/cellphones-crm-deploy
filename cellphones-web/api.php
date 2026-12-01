@@ -93,7 +93,9 @@ function products(): array {
         ]));
         foreach ($rows as &$row) $row['category'] = product_category((string) ($row['default_code'] ?? ''));
         unset($row);
-        file_put_contents($cache, json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
+        if (@file_put_contents($cache, json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX) === false) {
+            error_log('Không ghi được cache/products.json (kiểm tra quyền thư mục cache).');
+        }
         return ['items' => $rows, 'source' => 'odoo_live'];
     } catch (Throwable $e) {
         error_log($e->getMessage());
@@ -559,11 +561,66 @@ function check_ticket(array $d): never {
     respond(true, 'TICKETS_LOADED', $message, ['tickets' => $tickets]);
 }
 
+function client_ip(): string {
+    $remote = trim((string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+    $isPublic = filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    if (!$isPublic) {
+        $realIp = trim((string) ($_SERVER['HTTP_X_REAL_IP'] ?? ''));
+        if (filter_var($realIp, FILTER_VALIDATE_IP) !== false) {
+            return $realIp;
+        }
+    }
+    return filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '0.0.0.0';
+}
+
+function enforce_rate_limit(string $action): void {
+    $isWrite = in_array($action, ['create_lead', 'create_order', 'create_ticket'], true);
+    $bucket = $isWrite ? 'write' : 'read';
+    $limit = $isWrite ? 10 : 30;
+    $now = time();
+    $cacheDir = __DIR__ . '/cache';
+    if (!is_dir($cacheDir)) {
+        @mkdir($cacheDir, 0775, true);
+    }
+    $file = $cacheDir . '/rl_' . hash('sha256', client_ip() . '|' . $bucket) . '.json';
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return;
+    }
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $hits = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+        $hits = is_array($hits)
+            ? array_values(array_filter($hits, static fn($ts): bool => is_int($ts) && $ts >= $now - 60))
+            : [];
+        if (count($hits) >= $limit) {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+            respond(false, 'RATE_LIMITED', 'Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.', null, 429);
+        }
+        $hits[] = $now;
+        rewind($fp);
+        ftruncate($fp, 0);
+        fwrite($fp, (string) json_encode($hits));
+        fflush($fp);
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    if (random_int(1, 50) === 1) {
+        foreach (@glob($cacheDir . '/rl_*.json') ?: [] as $old) {
+            if (@filemtime($old) < $now - 300) {
+                @unlink($old);
+            }
+        }
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond(false, 'METHOD_NOT_ALLOWED', 'Chỉ chấp nhận yêu cầu POST.', null, 405);
 $body = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($body)) respond(false, 'INVALID_JSON', 'Dữ liệu JSON không hợp lệ.', null, 400);
 $action = (string) ($body['action'] ?? '');
 if (!in_array($action, ACTIONS, true)) respond(false, 'INVALID_ACTION', 'Hành động không được phép.', null, 400);
+enforce_rate_limit($action);
 $data = is_array($body['data'] ?? null) ? $body['data'] : [];
 try {
     match ($action) {

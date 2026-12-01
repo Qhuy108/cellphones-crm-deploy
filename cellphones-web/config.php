@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $settingsFile = '/run/secrets/cellphones.env';
-if (PHP_SAPI === 'cli' && !is_file($settingsFile)) {
+if (in_array(PHP_SAPI, ['cli', 'cli-server'], true) && !is_file($settingsFile)) {
     $settingsFile = dirname(__DIR__) . '/.env';
 }
 if (!is_readable($settingsFile)) {
@@ -13,12 +13,14 @@ if ($settings === false) {
     throw new RuntimeException('Sai định dạng file cấu hình .env.');
 }
 
-$get = static function (string $name) use ($settings): string {
+$clean = static fn(mixed $value): string => trim((string) $value, " \t\n\r\0\x0B\"'");
+
+$get = static function (string $name) use ($settings, $clean): string {
     if (!array_key_exists($name, $settings)) {
         throw new RuntimeException("Thiếu biến {$name} trong file .env.");
     }
 
-    return (string) $settings[$name];
+    return $clean($settings[$name]);
 };
 
 $mockMode = filter_var(
@@ -41,13 +43,16 @@ define('ODOO_DB', $get('ODOO_DB'));
 define('ODOO_USER_API_KEY', $get('ODOO_USER_API_KEY'));
 
 // Tùy chọn QT01: để trống để dùng luồng fallback CRM an toàn.
-define('GEMINI_API_KEY', trim((string) ($settings['GEMINI_API_KEY'] ?? '')));
+define('GEMINI_API_KEY', $clean($settings['GEMINI_API_KEY'] ?? ''));
 define('GEMINI_MODEL', 'gemini-2.5-flash');
-define('CPS_IMEI_GEMINI_KEY', GEMINI_API_KEY !== '' ? GEMINI_API_KEY : (string) ($settings['CPS_IMEI_GEMINI_KEY'] ?? ''));
+$imeiGeminiKey = $clean($settings['CPS_IMEI_GEMINI_KEY'] ?? '');
+define('CPS_IMEI_GEMINI_KEY', GEMINI_API_KEY !== '' ? GEMINI_API_KEY : $imeiGeminiKey);
 if (!defined('CELLPHONES_WEBHOOK_SECRET')) {
-    define('CELLPHONES_WEBHOOK_SECRET', getenv('CELLPHONES_WEBHOOK_SECRET') ?: ($settings['CELLPHONES_WEBHOOK_SECRET'] ?? ''));
+    $webhookSecret = getenv('CELLPHONES_WEBHOOK_SECRET');
+    define('CELLPHONES_WEBHOOK_SECRET', is_string($webhookSecret) && $webhookSecret !== '' ? $clean($webhookSecret) : $clean($settings['CELLPHONES_WEBHOOK_SECRET'] ?? ''));
 }
-define('CPS_IMEI_GEMINI_MODEL', (string) ($settings['CPS_IMEI_GEMINI_MODEL'] ?? GEMINI_MODEL));
+$imeiGeminiModel = $clean($settings['CPS_IMEI_GEMINI_MODEL'] ?? '');
+define('CPS_IMEI_GEMINI_MODEL', $imeiGeminiModel !== '' ? $imeiGeminiModel : GEMINI_MODEL);
 
-define('CACHE_TTL_SECONDS', 300);
+define('CACHE_TTL_SECONDS', $cacheTtl);
 define('DEMO_PREFIX', '[WP-DEMO]');
