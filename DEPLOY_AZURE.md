@@ -110,8 +110,8 @@ Thực hiện ngay trong phiên SSH trên Ubuntu VM:
    * `SITE_DOMAIN`: tên miền Azure ở Phần 3 (VD: `cellphones-crm-huy.eastasia.cloudapp.azure.com`).
    * `WP_DB_PASSWORD`, `WP_DB_ROOT_PASSWORD`: 2 chuỗi ngẫu nhiên vừa sinh.
    * `MOCK_MODE=false`
-   * `ODOO_BASE_URL=https://edu-cellphones.odoo.com`
-   * `ODOO_DB=edu-cellphones`
+   * `ODOO_BASE_URL=https://uit-crm-cellphones.odoo.com`
+   * `ODOO_DB=uit-crm-cellphones`
    * `ODOO_USER_API_KEY`: User API Key tạo trong *Odoo $\rightarrow$ Preferences $\rightarrow$ Account Security $\rightarrow$ API Keys* (KHÔNG dùng MCP Key).
    * `AI_BASE_URL=https://api.deploy.com/api/v1` và `AI_MODEL=deepseek-ai/deepseek-v4.1-flash-1017`
    * `AI_API_KEY`: API Key trên nền tảng Deploy (chuẩn OpenAI-compatible; có thể để trống nếu muốn chạy Fallback).
@@ -168,7 +168,7 @@ Thực hiện ngay trong phiên SSH trên Ubuntu VM:
 ---
 
 ## Phần 7: Gắn Webhook Trên Odoo Automation
-Vì Caddy đã làm sẵn cầu nối gắn header `X-Cellphones-Webhook`, trên Odoo SaaS (`https://edu-cellphones.odoo.com`) bạn chỉ cần dán thẳng URL chứa bí mật vào Automation Webhook (không cần cấu hình custom header ở Odoo):
+Vì Caddy đã làm sẵn cầu nối gắn header `X-Cellphones-Webhook`, trên Odoo SaaS (`https://uit-crm-cellphones.odoo.com`) bạn chỉ cần dán thẳng URL chứa bí mật vào Automation Webhook (không cần cấu hình custom header ở Odoo):
 
 1. **Automation 1 – Đồng bộ IMEI khi xuất kho giao khách (`stock.picking`):**
    * **Model:** `Transfer (stock.picking)`
