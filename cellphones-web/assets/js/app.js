@@ -267,7 +267,7 @@ $("#consult-form").addEventListener("submit", event => {
     product_name: state.products.find(p => String(p.id) === data.product_id)?.name || "Nhu cầu mua hàng"
   }), result => {
     const routed = result.data.routed_to === "helpdesk" || result.data.ticket_ref;
-    const code = routed ? `#${result.data.ticket_ref}` : `OPP #${result.data.record_id}`;
+    const code = routed ? `#${result.data.ticket_ref}` : `LEAD #${result.data.record_id}`;
     message(form, `${result.message} · ${code}`, "success", code);
     const { team_label, is_existing_customer, ai_used, ai_category, ai_summary, idempotent_hit } = result.data;
     const details = [];

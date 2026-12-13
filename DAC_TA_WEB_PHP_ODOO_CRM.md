@@ -43,7 +43,7 @@ Website PHP đóng vai trò là **Kênh tiếp nhận & tương tác khách hàn
 | BẮT BUỘC PHẢI LÀM (In-Scope) | TUYỆT ĐỐI KHÔNG LÀM (Out-of-Scope) |
 | :--- | :--- |
 | 1. Hiển thị danh mục **45 sản phẩm `SP-*`** lấy từ Odoo (có bộ lọc nhóm, tìm kiếm, badge hàng sẵn quầy). | 1. **Không làm** Đăng nhập / Đăng ký / Quên mật khẩu / Hồ sơ thành viên trên web. |
-| 2. **Form Tư vấn Mua hàng (`QT01`)**: tích hợp tùy chọn Gemini API phân loại + lọc trùng `res.partner` + tạo thẳng `Opportunity [New]`. | 2. **Không làm** cổng thanh toán thật (VNPay, MoMo, Stripe, thẻ ngân hàng) hay tính phí ship theo quận/huyện. |
+| 2. **Form Tư vấn Mua hàng (`QT01`)**: tích hợp tùy chọn Gemini API phân loại + lọc trùng `res.partner` + đẩy vào **`Lead` (`type = "lead"`, chưa gán `user_id`)** để Sales sàng lọc trước khi chuyển Cơ hội. | 2. **Không làm** cổng thanh toán thật (VNPay, MoMo, Stripe, thẻ ngân hàng) hay tính phí ship theo quận/huyện. |
 | 3. **Giỏ hàng (`localStorage`) & Đặt hàng nhanh COD (`QT02`)**: tạo Báo giá/Đơn nháp `sale.order [draft]` trên Odoo. | 3. **Không làm** trang Admin Dashboard riêng trên PHP để quản lý đơn hàng/khách hàng (việc đó làm trên Odoo). |
 | 4. **Form Gửi Bảo hành Online (`QT03`)**: đẩy `helpdesk.ticket` vào đúng `stage_id = 11` (đóng băng SLA 72h) và map đúng trường Studio `x_studio_*`. | 4. **Không làm** Database MySQL/SQLite riêng trên máy PHP (Odoo là DB duy nhất; PHP chỉ dùng file JSON cache nhẹ). |
 | 5. **Tra cứu Tiến độ Bảo hành & Sửa chữa (`QT03`/`QT04`)**: khớp Mã Ticket + SĐT, chỉ hiện trạng thái `stage_id` và `repair.order`, **ẩn 100% PII**. | 5. **Không gọi** API Odoo trực tiếp từ JavaScript trình duyệt (`fetch('https://edu-cellphones.odoo.com/...')` bị CẤM hoàn toàn). |
@@ -152,7 +152,7 @@ cellphones-web/
 * **4 Trạng thái bắt buộc trên mọi Form (`QT01`, `QT02`, `QT03`, `Tra cứu`):**
   1. **Validate Client trước khi gọi API:** Kiểm tra các ô bắt buộc không được trống; SĐT hợp lệ theo Regex VN `/^0[35789][0-9]{8}$/` (cho phép người dùng gõ dấu cách/`+84` nhưng JS tự strip hoặc báo rõ nếu sai độ dài); báo viền đỏ + thông báo lỗi ngay dưới ô nhập sai.
   2. **Trạng thái Loading & Chống bấm đúp (Anti Double-Submit):** Ngay khi bấm nút Gửi/Đặt hàng/Tra cứu, nút phải chuyển `disabled = true`, hiện spinner + chữ `"Đang xử lý đồng bộ Odoo..."` cho tới khi `api.php` trả về kết quả.
-  3. **Trạng thái Success:** Hiển thị hộp thông báo/Modal xanh lá rõ ràng kèm **Mã bản ghi thật từ Odoo** (ví dụ: Mã cơ hội `OPP #25`, Mã báo giá `S00022`, Mã phiếu bảo hành `#00032`), kèm nút *"Copy mã"* và reset form/giỏ hàng sạch sẽ.
+  3. **Trạng thái Success:** Hiển thị hộp thông báo/Modal xanh lá rõ ràng kèm **Mã bản ghi thật từ Odoo** (ví dụ: Mã Lead `LEAD #25`, Mã báo giá `S00022`, Mã phiếu bảo hành `#00032`), kèm nút *"Copy mã"* và reset form/giỏ hàng sạch sẽ.
   4. **Trạng thái Error:** Nếu `api.php` trả `ok: false` hoặc mất mạng, hiện hộp báo lỗi đỏ dễ hiểu và **TUYỆT ĐỐI KHÔNG xóa trắng các ô khách vừa gõ** để khách sửa/gửi lại được ngay.
 
 ### 4.2. Đặc tả chi tiết 4 Màn hình / Khu vực Chức năng
@@ -171,7 +171,7 @@ cellphones-web/
     * **`+ Thêm vào giỏ`**: Cộng sản phẩm vào giỏ hàng `localStorage` (kèm toast thông báo nhỏ góc màn hình).
 
 #### Màn hình 2: Form Đăng ký Tư vấn Mua hàng (`QT01 TO-BE` – Tiêu chí `A4.8`)
-* **Mục đích nghiệp vụ:** Thu thập nhu cầu khách hàng online, tự động phân loại bằng Gemini (nếu bật), tra trùng Contact `res.partner` theo SĐT và đẩy thẳng thành **Cơ hội bán hàng (`type = "opportunity"`, `stage_id = 1 [New]`)** gán đúng đội `CH01` hoặc `CH02`.
+* **Mục đích nghiệp vụ:** Thu thập nhu cầu khách hàng online, tự động phân loại bằng Gemini (nếu bật), tra trùng Contact `res.partner` theo SĐT và đẩy vào **`Lead` (`type = "lead"`, `user_id = false`)** gán đúng đội `CH01` hoặc `CH02` để Sales gọi sàng lọc, chuyển thành Cơ hội nếu có nhu cầu hoặc đánh dấu Mất ngay tại Lead.
 * **Danh sách ô nhập liệu (Fields):**
   1. **Họ và tên khách hàng** (`contact_name`) — Text — **Bắt buộc**.
   2. **Số điện thoại** (`phone`) — Tel, Regex `0[35789]xxxxxxxx` — **Bắt buộc**.
@@ -181,7 +181,7 @@ cellphones-web/
   6. **Sản phẩm quan tâm** (`product_id`, `product_name`) — Select từ danh sách 45 SP (cho phép chọn *"Chưa xác định / Tư vấn chung"*) — *Không bắt buộc*.
   7. **Nội dung nhu cầu chi tiết** (`note`) — Textarea — **Bắt buộc** (gợi ý placeholder: *"VD: Cần tư vấn iPhone 18 Pro Max bản 256GB, có hỗ trợ thu cũ đổi mới không?..."*).
 * **Hiển thị kết quả trả về (`ok: true`):**
-  * Hiển thị Mã Cơ hội Odoo (`#ID`) + Chi nhánh phụ trách (`Đội bán hàng CH01` / `CH02`) + Trạng thái nhận diện khách hàng (`Khách hàng cũ – Đã gắn hồ sơ 360°` hoặc `Đã tạo hồ sơ khách hàng mới`).
+  * Hiển thị Mã Lead Odoo (`LEAD #ID`) + Chi nhánh phụ trách (`Đội bán hàng CH01` / `CH02`) + Trạng thái nhận diện khách hàng (`Khách hàng cũ – Đã gắn hồ sơ 360°` hoặc `Đã tạo hồ sơ khách hàng mới`).
   * Nếu Gemini hoạt động: hiện thêm khung nhỏ **"AI Gemini Phân loại tự động"** gồm Nhãn phân loại (`Tư vấn mua hàng` / `Bảo hành` / `Khiếu nại`) + Câu tóm tắt 1 dòng. Nếu khách gõ nhầm nội dung xin bảo hành vào Form Tư vấn và AI định tuyến sang Helpdesk (`routed_to == "helpdesk"`), thông báo rõ mã Ticket bảo hành `#000XX` đã được tách luồng sang đội Bảo hành đúng như `QT01 TO-BE`.
 
 #### Màn hình 3: Giỏ hàng & Đặt hàng nhanh COD (`QT02 TO-BE` – Tiêu chí `A4.8`)
@@ -240,7 +240,7 @@ Gồm 2 sub-tab rõ ràng:
 | **`crm.team`** | **`4`** | `Đội bán hàng CH01 (Chi nhánh 136 Nguyễn Thái Học, Quận 1).` | Gán cho `team_id` khi khách chọn `CH01` (`QT1`, `QT2`). |
 | **`crm.team`** | **`5`** | `Đội bán hàng CH02 (Chi nhánh 21A Hàng Bài / 377 Điện Biên Phủ).` | Gán cho `team_id` khi khách chọn `CH02` (`QT1`, `QT2`). |
 | **`crm.team`** | `2` *(CẤM dùng)* | `Website` (`use_leads=false`, `use_opportunities=false`) | **KHÔNG gán** vào `crm.lead` vì không chạy pipeline bán hàng. |
-| **`crm.stage`** | **`1`** | `New` | Giai đoạn mặc định khi tạo `Opportunity` từ Web (`QT1`). |
+| **`crm.stage`** | **`1`** | `Mới tiếp nhận` (`New`) | Giai đoạn đầu tiên trên Pipeline sau khi Sales bấm *Chuyển thành cơ hội* từ `Lead` (`QT1` → `QT2`). |
 | **`crm.stage`** | `2`, `3`, `4` | `Qualified` (`2`), `Proposition` (`3`), `Won` (`4`) | Dùng để nhân viên đẩy tiến độ trong Odoo ở `QT2`. |
 | **`crm.lost.reason`** | `1`, `3`, `4` | `Too expensive` (`1`), `Not enough stock` (`3`), `Khách ngừng nhận tư vấn` (`4`) | Tham chiếu báo cáo Win/Loss (`QT2`). |
 | **`utm.source`** | **`15`** | `Website` | Gán vào `source_id` của `crm.lead` để đo nguồn Web Portal. |
@@ -266,16 +266,16 @@ Gồm 2 sub-tab rõ ràng:
 | `street` | Street | `char` | Chuỗi địa chỉ nhận hàng COD | Không | Cập nhật khi khách đặt hàng có điền địa chỉ. |
 | `category_id` | Tags | `many2many` | Lệnh Odoo X2many | Khuyến nghị | Tạo mới: `[[6, 0, [93, 50, branch_tag_id, ...]]]`; Cập nhật Contact sẵn có: `[[4, tag_id, 0]]` để không xóa tag cũ! |
 
-#### B. Model `crm.lead` (Cơ hội Bán hàng – `QT01 TO-BE`)
+#### B. Model `crm.lead` (Lead Tiếp nhận Tư vấn – `QT01 TO-BE`)
 | Tên kỹ thuật | Nhãn hiển thị | Kiểu Odoo | Định dạng / Quy tắc | Bắt buộc? | Mapping / Ghi chú |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| `name` | Opportunity | `char` | `[WP-DEMO] <Họ tên> - <Sản phẩm/Nhu cầu>` | **Có** | Ngắn gọn, có tiền tố `[WP-DEMO]` khi test đồ án. |
-| `type` | Type | `selection` | Bắt buộc truyền **`"opportunity"`** | **Có** | Khớp `QT01 TO-BE`: bỏ bước tạo Lead trung gian, vào thẳng `Opportunity`. |
-| `stage_id` | Stage | `many2one` | Số nguyên **`1`** (`New`) | **Có** | Đặt thẳng ở cột đầu tiên Pipeline. |
+| `name` | Lead / Opportunity | `char` | `[WP-DEMO] <Họ tên> - <Sản phẩm/Nhu cầu>` | **Có** | Ngắn gọn, có tiền tố `[WP-DEMO]` khi test đồ án. |
+| `type` | Type | `selection` | Bắt buộc truyền **`"lead"`** | **Có** | Đẩy vào mục **Lead (Tiềm năng)** để Sales gọi sàng lọc rồi mới Convert sang `opportunity` hoặc đánh dấu Mất. |
 | `partner_id` | Contact | `many2one` | `id` của `res.partner` đã tìm/tạo | **Có** | Liên kết Contact 360° (không tạo mới mù quáng). |
 | `contact_name` | Contact Name | `char` | Chuỗi họ tên | Khuyến nghị | Đồng bộ hiển thị trên Lead/Opp. |
 | `phone` | Phone | `char` | `0[35789]xxxxxxxx` | **Có** | SĐT liên hệ. |
 | `email_from` | Email | `char` | Email hợp lệ hoặc bỏ qua | Không | Gán nếu khách có nhập. |
+| `user_id` | Salesperson | `many2one` | Truyền **`false`** (để trống) | **Có** | Không dồn hết về chủ API Key; để Sales `CH01`/`CH02` tự nhận gọi sàng lọc. |
 | `team_id` | Sales Team | `many2one` | **`4`** (`CH01`) hoặc **`5`** (`CH02`) | **Có** | Tuyệt đối không gán `2` (`Website`). |
 | `source_id` | Source | `many2one` | **`15`** (`Website`) | Khuyến nghị | Ghi nhận nguồn Web Portal. |
 | `expected_revenue` | Expected Revenue | `monetary` | Số thực (VNĐ), mặc định `0` | Không | Gán bằng `list_price` của sản phẩm nếu khách chọn SP cụ thể. |
@@ -830,9 +830,9 @@ Gồm 2 sub-tab rõ ràng:
      * Nếu đã có Contact: lấy `$partnerId = $found[0]['id']`, gọi `res.partner/write` bổ sung tag mới bằng command `[[4, $tid, 0]]` (KHÔNG dùng `[6, 0, ...]` kẻo ghi đè mất tag lịch sử của khách!), `$isExistingCustomer = true`.
   4. **Định tuyến nếu AI nhận diện đúng nhu cầu Bảo hành (`category === "Bảo hành" && !$isAmbiguous`):**
      * Tự động điều hướng gọi luồng `create_ticket` (`stage_id = 11`, `x_studio_loai_yeu_cau = "Bảo hành sửa chữa"`) và trả về `"routed_to": "helpdesk"` kèm mã Ticket `#000XX`.
-  5. **Chống bấm đúp (Idempotency) & Tạo thẳng `Opportunity [New]` (`type = "opportunity"`):**
-     * Gọi `crm.lead/search_read` tìm bản ghi có `partner_id = $partnerId`, `type = "opportunity"`, `active = true`, `stage_id = 1`, `create_date >= gmdate('Y-m-d H:i:s', time() - 600)` (trong 10 phút gần nhất). Nếu đã có -> trả về ngay ID cũ kèm `"idempotent_hit": true`, không tạo bản ghi rác!
-     * Nếu chưa có -> gọi `crm.lead/create` với `type: "opportunity"`, `stage_id: 1`, `source_id: 15`, `team_id` (`4` hoặc `5`), `partner_id`, `expected_revenue`, `description` (HTML gồm tóm tắt AI + nội dung gốc).
+  5. **Chống bấm đúp (Idempotency) & Tạo `Lead` (`type = "lead"`):**
+     * Gọi `crm.lead/search_read` tìm bản ghi có `partner_id = $partnerId`, `type = "lead"`, `active = true`, `create_date >= gmdate('Y-m-d H:i:s', time() - 600)` (trong 10 phút gần nhất). Nếu đã có -> trả về ngay ID cũ kèm `code: "LEAD_EXISTS"`, `"idempotent_hit": true`, không tạo bản ghi rác!
+     * Nếu chưa có -> gọi `crm.lead/create` với `type: "lead"`, `user_id: false` (để trống người phụ trách), `source_id: 15`, `team_id` (`4` hoặc `5`), `partner_id`, `expected_revenue`, `description` (HTML gồm tóm tắt AI + nội dung gốc). Không truyền `stage_id` vì Lead chưa vào Pipeline.
 * **Ví dụ Request từ Frontend:**
   ```json
   {
@@ -855,12 +855,12 @@ Gồm 2 sub-tab rõ ràng:
     "vals_list": [
       {
         "name": "[WP-DEMO] Nguyễn Minh Khoa - iPhone 18 Pro Max 256GB Titan Tự Nhiên (VN/A)",
-        "type": "opportunity",
-        "stage_id": 1,
+        "type": "lead",
         "partner_id": 161,
         "contact_name": "Nguyễn Minh Khoa",
         "phone": "0912345678",
         "email_from": "khoa.nm@uit.edu.vn",
+        "user_id": false,
         "team_id": 4,
         "source_id": 15,
         "expected_revenue": 34990000.0,
@@ -873,8 +873,8 @@ Gồm 2 sub-tab rõ ràng:
   ```json
   {
     "ok": true,
-    "code": "OPPORTUNITY_CREATED",
-    "message": "Đã tiếp nhận yêu cầu tư vấn! Hồ sơ của bạn đã chuyển tới đội kinh doanh chi nhánh CH01.",
+    "code": "LEAD_CREATED",
+    "message": "Đã tiếp nhận yêu cầu tư vấn (Lead) và chuyển tới đội kinh doanh CH01.",
     "data": {
       "routed_to": "crm",
       "record_id": 28,
@@ -1172,7 +1172,7 @@ function odoo_call(string $model, string $method, array $payload): array {
 | Mốc thời gian | Quy trình | Thao tác trực tiếp trên Web PHP & Odoo Backend | Điểm ăn tiền nhấn mạnh khi thuyết minh |
 | :--- | :--- | :--- | :--- |
 | **0:00 – 0:45** | Kiến trúc & Master Data | • Mở Màn hình 1 (`localhost:8000`), chỉ vào danh mục 45 sản phẩm `SP-*` tải trực tiếp từ Odoo.<br>• Lọc nhanh theo *Điện thoại*, bật filter *"Sẵn hàng tại quầy"* hiện 3 mã (`SP-IP18PM-256`, `SP-LAP-LOQ15-16G`, `SP-PK-GAN65W-3C`). | *"Nhóm tách lớp Front-store bằng HTML/JS + PHP thuần bọc `ODOO_USER_API_KEY` phía server, gọi chuẩn JSON-2 API Odoo 20.0+e, không lộ khóa bí mật ra trình duyệt."* |
-| **0:45 – 2:00** | **`QT01 TO-BE`** (`A4.8`) | • Bấm **`Tư vấn SP này`** trên `SP-IP18PM-256`, nhập tên `[WP-DEMO] Nguyễn Minh Khoa`, SĐT `0912345678`, chọn `CH01`, `S-Student`, gõ nhu cầu thu cũ đổi mới → bấm Gửi.<br>• Chỉ vào khung AI Gemini phân loại & mã Opportunity trả về.<br>• Chuyển sang Tab 2 Odoo (CRM Pipeline), nhấn **F5**: thấy ngay `Opportunity [New]` gắn đúng `Đội bán hàng CH01`, Contact 360° có sẵn tag `[Ưu đãi] S-Student` và tóm tắt AI trong Notes. | *"Khớp 100% QT01 TO-BE: Web gửi qua `api.php`, tự lọc trùng SĐT `res.partner` và tạo thẳng Opportunity [New] không cần Convert thủ công."* |
+| **0:45 – 2:00** | **`QT01 TO-BE`** (`A4.8`) | • Bấm **`Tư vấn SP này`** trên `SP-IP18PM-256`, nhập tên `[WP-DEMO] Nguyễn Minh Khoa`, SĐT `0912345678`, chọn `CH01`, `S-Student`, gõ nhu cầu thu cũ đổi mới → bấm Gửi.<br>• Chỉ vào khung AI Gemini phân loại & mã `LEAD #<id>` trả về.<br>• Chuyển sang Tab 2 Odoo (CRM > Lead), nhấn **F5**: thấy ngay **Lead** gắn đúng `Đội bán hàng CH01` (chưa gán `user_id`), Contact 360° có sẵn tag `[Ưu đãi] S-Student` và tóm tắt AI trong Notes; Sales gọi sàng lọc rồi bấm **Chuyển thành cơ hội** đưa sang Pipeline. | *"Khớp 100% QT01 TO-BE: Web gửi qua `api.php`, tự lọc trùng SĐT `res.partner`, tạo Lead sạch để Sales gọi sàng lọc trước khi Convert sang Opportunity."* |
 | **2:00 – 3:15** | **`QT02 TO-BE`** (`A4.8`) | • Quay lại Web, thêm `SP-IP18PM-256` (`id: 146`, tồn kho `2`) vào Giỏ hàng → sang Tab Giỏ hàng điền thông tin `[WP-DEMO] Lê Thảo Vy`, chọn `CH01`, COD → bấm Đặt hàng → nhận mã `S000XX`.<br>• Chuyển sang Tab 3 Odoo (Sales Quotations), **F5**: mở `S000XX`, bấm **Confirm** → hiện Smart Button Delivery `WH/OUT` → vào Validate xuất kho. | *"Chứng minh luồng hứng đơn hàng (`A4.8`): đơn từ Web tự map đúng `product_id = 146`, Sales chỉ cần Confirm và Validate `WH/OUT` (vá lỗi `ISS-03`)."* |
 | **3:15 – 4:30** | **`QT03 TO-BE`** (`A4.10`) | • Quay lại Web, mở Tab **Bảo hành Online**, điền `[WP-DEMO] Phạm Quốc Bảo`, SĐT `0909112233`, chọn `CH02`, `Laptop Lenovo LOQ 15IAX9`, IMEI `PF4XDEMO2026`, lỗi sạc → bấm Gửi → nhận mã `#000XX` kèm thông báo SLA tạm dừng.<br>• Chuyển sang Tab 4 Odoo (Helpdesk Kanban), **F5**: Ticket nằm chính xác tại cột **`Chờ khách / Chờ linh kiện` (`stage_id = 11`)**; mở Form View kiểm tra thấy trường CH02 đúng chuẩn và `SLA 72h` đang tạm dừng. | *"Đúng QT03 TO-BE: Yêu cầu gửi Online chưa có máy tại quầy nên tự động vào `stage_id = 11` để đóng băng SLA 72h (`exclude_stage_ids`), tránh tính oan thời gian chờ khách."* |
 | **4:30 – 5:30** | **`QT04 TO-BE`** (`Tra cứu No-PII`) | • Trên Ticket vừa tạo ở Odoo: giả lập khách mang máy tới quầy → chuyển stage sang **`Đang xử lý` (`12`)** → bấm Smart Button **Sửa chữa** tạo `WH/RO` và bấm **Confirm** (`confirmed`).<br>• Quay lại Web mở Tab **Tra cứu Tiến độ**, nhập `#000XX` + `0909112233` → thấy thanh tiến độ nhảy sang `Đang xử lý` và hiển thị badge `WH/RO/... - Đang sửa chữa`, hoàn toàn **không lộ IMEI hay email**. | *"Khép kín cả 4 quy trình TO-BE: khách hàng theo dõi được tiến độ Repair Order theo thời gian thực ngay trên Web mà vẫn bảo mật tuyệt đối No-PII."* |
@@ -1192,9 +1192,9 @@ function odoo_call(string $model, string $method, array $payload): array {
 | **`TC-01`** | Load danh mục 45 SP `SP-*` live | `MOCK_MODE = false`, mở trang chủ | Web gọi `get_products` trả đủ 45 SP, thấy 3 badge xanh *"Sẵn hàng tại quầy"* (`146`, `162`, `181`). |
 | **`TC-02`** | Fallback 45 SP khi mất mạng / lỗi Odoo | Sửa tạm `ODOO_BASE_URL` sai hoặc bật `MOCK_MODE = true` | Web vẫn hiển thị đủ 45 sản phẩm từ `data/products_fallback.json`, không trắng trang. |
 | **`TC-03`** | Validate Form & Chống bấm đúp UI | Bỏ trống SĐT hoặc nhập `12345`; click nút Submit 2 lần liên tiếp | Chặn ngay tại Client (viền đỏ); khi gửi hợp lệ, nút khóa `disabled` hiện Loading, chỉ bắn đúng 1 request. |
-| **`TC-04`** | `QT01` Tư vấn – Khách mới + AI Gemini | SĐT mới hoàn toàn, chọn `CH01`, `S-Student`, có `GEMINI_API_KEY` | Tạo 1 `res.partner` mới (có tag `43`, `55`, `93`), 1 `crm.lead` (`type="opportunity"`, `stage_id=1`, `team_id=4`, `source_id=15`) kèm tóm tắt Gemini. |
-| **`TC-05`** | `QT01` Tư vấn – Khách cũ trùng SĐT (Contact 360°) | Gửi lại SĐT đã có trên `res.partner` | **Không** tạo Contact trùng mới; gắn đúng `partner_id` cũ vào `Opportunity` mới và giữ nguyên tag cũ của khách. |
-| **`TC-06`** | `QT01` Gemini Fallback & Idempotency | Để trống `GEMINI_API_KEY` (hoặc gửi câu mơ hồ); rồi gửi lại cùng SĐT trong vòng 1 phút | Không lỗi; vẫn tạo `Opportunity [New]` giữ nguyên nội dung gốc; lần 2 trả `idempotent_hit: true` không sinh bản ghi thứ 2. |
+| **`TC-04`** | `QT01` Tư vấn – Khách mới + AI Gemini | SĐT mới hoàn toàn, chọn `CH01`, `S-Student`, có `GEMINI_API_KEY` | Tạo 1 `res.partner` mới (có tag `43`, `55`, `93`), 1 `crm.lead` (`type="lead"`, `user_id=false`, `team_id=4`, `source_id=15`) kèm tóm tắt Gemini; UI hiện `LEAD #<id>`. |
+| **`TC-05`** | `QT01` Tư vấn – Khách cũ trùng SĐT (Contact 360°) | Gửi lại SĐT đã có trên `res.partner` | **Không** tạo Contact trùng mới; gắn đúng `partner_id` cũ vào `Lead` mới và giữ nguyên tag cũ của khách. |
+| **`TC-06`** | `QT01` Gemini Fallback & Idempotency | Để trống `GEMINI_API_KEY` (hoặc gửi câu mơ hồ); rồi gửi lại cùng SĐT trong vòng 1 phút | Không lỗi; vẫn tạo `Lead` giữ nguyên nội dung gốc; lần 2 trả `code: "LEAD_EXISTS"`, `idempotent_hit: true` không sinh bản ghi thứ 2. |
 | **`TC-07`** | `QT02` Đặt hàng COD nhiều sản phẩm | Giỏ có `146` (SL 1) + `181` (SL 2), chọn `CH01` | Tạo `sale.order [draft]` trên Odoo đúng 2 dòng sản phẩm, trả về mã `S000XX` + `amount_total` đã tính thuế; giỏ hàng Web tự xóa trống. |
 | **`TC-08`** | `QT03` Gửi Bảo hành Online chọn `CH02` | Chọn `CH02`, `Bảo hành sửa chữa`, điền đủ tên máy + lỗi | Không bị Odoo báo lỗi `400` Selection Key; Ticket tạo tại `team_id = 2`, **`stage_id = 11`**, `x_studio_nhan_giu_thiet_bi_tai_quay = "Không nhận máy"`, có `Hạn theo dõi +48h`. |
 | **`TC-09`** | Mở Ticket vừa tạo trên Form View Odoo | Nhân viên mở Ticket ở `TC-08` trên Odoo Backend | Hiển thị đầy đủ dữ liệu, trường Studio CH02 khớp nhãn `[CH02] 21A Hàng Bài`, không bị báo thiếu trường bắt buộc T03. |
@@ -1254,7 +1254,7 @@ Hãy xây dựng hoàn chỉnh 3 tệp Frontend: `index.html`, `assets/css/style
 1. Giao diện HTML5/CSS3/Vanilla JS thuần (không dùng React/build tool, không nhúng API Key vào JS), tông màu CellphoneS (`#D70018`), Responsive tốt trên Desktop và Mobile `375px`.
 2. Chia 4 khu vực/Tab điều hướng rõ ràng bám sát 4 quy trình TO-BE:
    - Tab 1: Trang chủ & Danh mục 45 sản phẩm `SP-*` tải từ `api.php` (`action: "get_products"`), có tìm kiếm, lọc 6 nhóm danh mục, filter *"Có sẵn tại quầy (Demo xuất kho)"*, badge xanh nổi bật cho sản phẩm `qty_available > 0`, nút `Tư vấn SP này` (nhảy sang Tab 2 điền sẵn SP) và `+ Thêm vào giỏ`.
-   - Tab 2: Form Tư vấn Mua hàng (`QT01` → `create_lead`) đủ trường, regex SĐT VN, hiển thị kết quả phân loại AI (hoặc Fallback) và mã Opportunity trả về.
+   - Tab 2: Form Tư vấn Mua hàng (`QT01` → `create_lead`) đủ trường, regex SĐT VN, hiển thị kết quả phân loại AI (hoặc Fallback) và mã `LEAD #<id>` trả về.
    - Tab 3: Giỏ hàng (`localStorage`) & Checkout COD tối giản (`QT02` → `create_order`), tính tạm tính + VAT 10% tham khảo, trả mã đơn `S000XX` từ Odoo và tự dọn giỏ hàng.
    - Tab 4: Gồm 2 sub-tab `Gửi Bảo hành Online` (`QT03` → `create_ticket`, thông báo rõ cơ chế đóng băng SLA 72h ở `stage_id = 11`) và `Tra cứu Tiến độ Bảo hành & Sửa chữa` (`QT03/QT04` → `check_ticket`, thanh stepper 6 bước + tiến độ lệnh sửa chữa `WH/RO`, 100% No-PII).
 3. Cài đặt đủ 4 trạng thái UI trên mọi form: Validate Client, nút Loading khóa bấm đúp khi chờ API, Modal/Box Success hiện mã bản ghi Odoo + nút Copy mã, Box Error giữ nguyên toàn bộ dữ liệu khách vừa gõ.

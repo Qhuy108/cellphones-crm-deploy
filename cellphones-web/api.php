@@ -270,7 +270,7 @@ function create_lead(array $d): never {
             'description' => $note
         ]);
     }
-    if (MOCK_MODE) respond(true, 'OPPORTUNITY_CREATED', 'Đã tiếp nhận yêu cầu tư vấn ở chế độ mô phỏng.', [
+    if (MOCK_MODE) respond(true, 'LEAD_CREATED', 'Đã tiếp nhận yêu cầu tư vấn (Lead) ở chế độ mô phỏng.', [
         'routed_to' => 'crm',
         'record_id' => 28,
         'partner_id' => $partner['id'],
@@ -284,15 +284,14 @@ function create_lead(array $d): never {
     $recent = result_rows(odoo_call('crm.lead', 'search_read', [
         'domain' => [
             ['partner_id', '=', $partner['id']],
-            ['type', '=', 'opportunity'],
+            ['type', '=', 'lead'],
             ['active', '=', true],
-            ['stage_id', '=', 1],
             ['create_date', '>=', gmdate('Y-m-d H:i:s', time() - 600)]
         ],
         'fields' => ['id'],
         'limit' => 1
     ]));
-    if ($recent) respond(true, 'OPPORTUNITY_EXISTS', 'Yêu cầu vừa gửi đã được tiếp nhận trước đó.', [
+    if ($recent) respond(true, 'LEAD_EXISTS', 'Yêu cầu vừa gửi đã được tiếp nhận trước đó.', [
         'routed_to' => 'crm',
         'record_id' => (int) $recent[0]['id'],
         'partner_id' => $partner['id'],
@@ -305,11 +304,11 @@ function create_lead(array $d): never {
         . '</p><p><strong>Nội dung gốc:</strong> ' . safe_html($note) . '</p>';
     $vals = [
         'name' => DEMO_PREFIX . ' ' . $name . ' - ' . $productName,
-        'type' => 'opportunity',
-        'stage_id' => 1,
+        'type' => 'lead',
         'partner_id' => $partner['id'],
         'contact_name' => $name,
         'phone' => $phone,
+        'user_id' => false,
         'team_id' => BRANCHES[$branch]['team_id'],
         'source_id' => 15,
         'expected_revenue' => (float) ($product['list_price'] ?? 0),
@@ -317,7 +316,7 @@ function create_lead(array $d): never {
     ];
     if ($email !== '') $vals['email_from'] = $email;
     $id = created_id(odoo_call('crm.lead', 'create', ['vals_list' => [$vals]]));
-    respond(true, 'OPPORTUNITY_CREATED', 'Đã tiếp nhận yêu cầu tư vấn và chuyển tới đội kinh doanh ' . $branch . '.', [
+    respond(true, 'LEAD_CREATED', 'Đã tiếp nhận yêu cầu tư vấn (Lead) và chuyển tới đội kinh doanh ' . $branch . '.', [
         'routed_to' => 'crm',
         'record_id' => $id,
         'partner_id' => $partner['id'],
